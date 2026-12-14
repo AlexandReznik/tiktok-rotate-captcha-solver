@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling>=1.18"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tiktok-rotate-captcha"
+dynamic = ["version"]
+description = "Solver of the TikTok rotate captcha for Playwright, angle computed locally from screenshots"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "AlexandReznik" }]
+keywords = ["tiktok", "captcha", "playwright", "rotate", "scraping"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Internet :: WWW/HTTP :: Browsers",
+    "Typing :: Typed",
+]
+dependencies = [
+    "playwright>=1.40",
+    "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "build>=1.0"]
+
+[project.urls]
+Homepage = "https://github.com/AlexandReznik/tiktok-rotate-captcha"
+Issues = "https://github.com/AlexandReznik/tiktok-rotate-captcha/issues"
+
+[tool.hatch.version]
+path = "src/tiktok_rotate_captcha/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tiktok_rotate_captcha"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
