@@ -5,7 +5,7 @@ import asyncio
 import io
 import logging
 import random
-from typing import Awaitable, Callable, Optional
+from typing import Awaitable, Callable, Optional, Sequence, Union
 
 from PIL import Image
 from playwright.async_api import Locator, Page
@@ -31,9 +31,21 @@ async def _visible(loc: Locator) -> bool:
         return False
 
 
-async def captcha_present(page: Page) -> bool:
-    """True if any TikTok captcha is visible on the page."""
-    return await _visible(page.locator(CAPTCHA_PRESENT_SELECTOR))
+def _as_list(selectors: Union[str, Sequence[str], None]) -> Optional[list]:
+    if selectors is None:
+        return None
+    if isinstance(selectors, str):
+        return [selectors]
+    return list(selectors)
+
+
+async def captcha_present(page: Page, selector: Optional[str] = None) -> bool:
+    """
+    True if a captcha is visible on the page.
+
+    :param selector: your own CSS selector of the captcha; by default the built-in TikTok selectors are used
+    """
+    return await _visible(page.locator(selector or CAPTCHA_PRESENT_SELECTOR))
 
 
 class RotateCaptchaSolver:
@@ -47,13 +59,41 @@ class RotateCaptchaSolver:
     The rotation angle is computed locally from screenshots; no external services are used.
     """
 
-    def __init__(self, attempts: int = 3, alignment_tolerance: float = 2.0) -> None:
+    def __init__(
+        self,
+        attempts: int = 3,
+        alignment_tolerance: float = 2.0,
+        *,
+        container_selector: Union[str, Sequence[str], None] = None,
+        handle_selector: Optional[str] = None,
+        iframe_selector: Optional[str] = None,
+    ) -> None:
         """
         :param attempts: how many challenges to try before giving up (TikTok shows a new one after a failure)
         :param alignment_tolerance: residual misalignment in degrees that is considered aligned
+        :param container_selector: CSS selector (or list of selectors, tried in order) of the element that
+                                   contains the captcha images and the slider; default: built-in TikTok selectors
+        :param handle_selector: CSS selector of the slider handle, looked up inside the container;
+                                default: built-in TikTok selectors
+        :param iframe_selector: CSS selector of the iframe the captcha may be rendered in;
+                                default: built-in TikTok selector. Pass "" to never look for an iframe.
+
+        Selectors you do not pass keep their built-in values, so you can override only the one that broke.
         """
         self.attempts = attempts
         self.alignment_tolerance = alignment_tolerance
+        self.container_selectors = _as_list(container_selector) or list(CONTAINER_SELECTORS)
+        self.handle_selector = handle_selector or HANDLE_SELECTOR
+        self.iframe_selector = IFRAME_SELECTOR if iframe_selector is None else iframe_selector
+        custom = container_selector is not None or iframe_selector is not None
+        self.present_selector = (
+            ", ".join(s for s in [self.iframe_selector, *self.container_selectors] if s)
+            if custom else CAPTCHA_PRESENT_SELECTOR
+        )
+
+    async def is_present(self, page: Page) -> bool:
+        """True if the captcha is visible on the page (using this solver's selectors)."""
+        return await captcha_present(page, self.present_selector)
 
     async def solve(
         self,
@@ -64,10 +104,10 @@ class RotateCaptchaSolver:
         Try to solve the captcha currently shown on `page`.
 
         :param still_visible: optional coroutine function telling whether the captcha is still shown;
-                              by default the built-in TikTok captcha selectors are used
+                              by default :meth:`is_present` is used
         :return: True if the captcha disappeared, False otherwise (including "not a rotate captcha")
         """
-        is_visible = still_visible or (lambda: captcha_present(page))
+        is_visible = still_visible or (lambda: self.is_present(page))
         for attempt in range(1, self.attempts + 1):
             logger.info("solving rotate captcha (attempt %d/%d)", attempt, self.attempts)
             try:
@@ -87,9 +127,9 @@ class RotateCaptchaSolver:
 
     # ---- dom ------------------------------------------------------------------
     async def _root(self, page: Page) -> Locator:
-        if await _visible(page.locator(IFRAME_SELECTOR)):
-            return page.frame_locator(IFRAME_SELECTOR).first.locator("body")
-        for sel in CONTAINER_SELECTORS:
+        if self.iframe_selector and await _visible(page.locator(self.iframe_selector)):
+            return page.frame_locator(self.iframe_selector).first.locator("body")
+        for sel in self.container_selectors:
             loc = page.locator(sel).locator("visible=true")
             if await _visible(loc):
                 return loc.first
@@ -138,7 +178,7 @@ class RotateCaptchaSolver:
     async def _solve_once(self, page: Page) -> None:
         root = await self._root(page)
         images = await self._images(root)
-        handle = root.locator(HANDLE_SELECTOR).locator("visible=true").first
+        handle = root.locator(self.handle_selector).locator("visible=true").first
         pair = self._rotate_pair(images)
         if not pair or not await _visible(handle):
             raise NotRotateCaptcha("not a rotate captcha")

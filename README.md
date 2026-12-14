@@ -7,7 +7,7 @@ The rotate captcha shows a picture with a circle in the middle that is turned re
 picture. Dragging the slider rotates it; the task is to line the circle up with the outer ring.
 
 > **Status: alpha.** The solver is tested on a local mock of the captcha. TikTok changes its markup
-> from time to time, so selectors may need updating. Other captcha types (puzzle slider,
+> from time to time; you can pass your own selectors (see below) without waiting for an update. Other captcha types (puzzle slider,
 > "select 2 objects") are not supported.
 
 ## Installation
@@ -33,6 +33,25 @@ if await captcha_present(page):          # page: playwright.async_api.Page
 `solve()` returns `False` without touching the page if the captcha is not a rotate one.
 If your app detects the captcha differently, pass your own check:
 `await solver.solve(page, still_visible=my_async_check)`.
+
+### Your own selectors
+
+By default the solver uses built-in TikTok selectors. If TikTok changes its markup, or your captcha
+looks different, pass your own selectors instead of editing the library:
+
+```python
+solver = RotateCaptchaSolver(
+    container_selector=".my-captcha",   # element with the images and the slider (str or list of str)
+    handle_selector=".my-slider-knob",  # slider handle, looked up inside the container
+    iframe_selector="",                 # optional: iframe with the captcha; "" = do not look for an iframe
+)
+
+if await solver.is_present(page):       # checks with the solver's selectors
+    solved = await solver.solve(page)
+```
+
+Every selector is optional: the ones you do not pass keep their built-in values, so you can replace
+only the one that stopped working. `captcha_present(page, ".my-captcha")` also accepts a selector.
 
 Logs go to the standard `logging` logger `tiktok_rotate_captcha` (`DEBUG` shows angles and slider moves).
 

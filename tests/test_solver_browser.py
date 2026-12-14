@@ -6,7 +6,7 @@ the images with a configurable ratio. Requires a Playwright Chromium (`playwrigh
 """
 import pytest
 
-from tiktok_rotate_captcha import NotRotateCaptcha, RotateCaptchaSolver
+from tiktok_rotate_captcha import NotRotateCaptcha, RotateCaptchaSolver, captcha_present
 
 playwright_api = pytest.importorskip("playwright.async_api")
 
@@ -85,3 +85,35 @@ async def test_other_captcha_type_is_not_touched(page):
     with pytest.raises(NotRotateCaptcha):
         await solver._solve_once(page)
     assert await solver.solve(page) is False
+
+
+async def test_custom_selectors(page):
+    # markup the built-in selectors do not know
+    html = (mock_html(120, -1.0, 0.0)
+            .replace("captcha-verify-container", "my-captcha")
+            .replace("secsdk-captcha-drag-icon", "my-handle"))
+    await page.set_content(html)
+
+    default = RotateCaptchaSolver(attempts=1)
+    assert await default.is_present(page) is False
+
+    solver = RotateCaptchaSolver(attempts=1, container_selector=".my-captcha", handle_selector=".my-handle")
+    assert await solver.is_present(page) is True
+    assert await captcha_present(page, ".my-captcha") is True
+    solved = await solver.solve(page)
+    assert solved, f"residual angle: {await page.evaluate('relative()')}"
+    assert await solver.is_present(page) is False
+
+
+def test_selector_defaults():
+    from tiktok_rotate_captcha.selectors import CAPTCHA_PRESENT_SELECTOR, CONTAINER_SELECTORS, HANDLE_SELECTOR
+
+    s = RotateCaptchaSolver()
+    assert s.container_selectors == CONTAINER_SELECTORS
+    assert s.handle_selector == HANDLE_SELECTOR
+    assert s.present_selector == CAPTCHA_PRESENT_SELECTOR
+
+    s = RotateCaptchaSolver(container_selector=["#a", "#b"], iframe_selector="")
+    assert s.container_selectors == ["#a", "#b"]
+    assert s.present_selector == "#a, #b"
+    assert s.handle_selector == HANDLE_SELECTOR
