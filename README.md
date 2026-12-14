@@ -13,7 +13,7 @@ picture. Dragging the slider rotates it; the task is to line the circle up with 
 ## Installation
 
 ```bash
-pip install git+https://github.com/AlexandReznik/tiktok-rotate-captcha.git
+pip install git+https://github.com/AlexandReznik/tiktok-rotate-captcha-solver.git
 playwright install chromium
 ```
 

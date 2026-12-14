@@ -30,8 +30,8 @@ dependencies = [
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "build>=1.0"]
 
 [project.urls]
-Homepage = "https://github.com/AlexandReznik/tiktok-rotate-captcha"
-Issues = "https://github.com/AlexandReznik/tiktok-rotate-captcha/issues"
+Homepage = "https://github.com/AlexandReznik/tiktok-rotate-captcha-solver"
+Issues = "https://github.com/AlexandReznik/tiktok-rotate-captcha-solver/issues"
 
 [tool.hatch.version]
 path = "src/tiktok_rotate_captcha/__init__.py"
